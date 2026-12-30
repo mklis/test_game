@@ -1,0 +1,74 @@
+name: Windows release build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Godot 4.8 stable and matching templates
+        working-directory: ${{ runner.temp }}
+        run: |
+          $base = 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable'
+          $archives = @{
+            'Godot_v4.8-stable_win64.exe.zip' = 'a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001'
+            'Godot_v4.8-stable_export_templates.tpz' = 'b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78'
+          }
+          foreach ($file in $archives.Keys) {
+            curl.exe --fail --location --retry 3 --silent --show-error "$base/$file" --output $file
+            if ($LASTEXITCODE -ne 0 -or (Get-FileHash $file).Hash -ne $archives[$file]) {
+              throw "Download or checksum failed for $file"
+            }
+            tar.exe -xf $file
+            if ($LASTEXITCODE -ne 0) { throw "Cannot extract $file" }
+          }
+          $templates = "$env:APPDATA/Godot/export_templates"
+          New-Item -ItemType Directory -Force $templates | Out-Null
+          Move-Item templates "$templates/4.8.stable"
+          "GODOT=$env:RUNNER_TEMP/Godot_v4.8-stable_win64_console.exe" >> $env:GITHUB_ENV
+
+      - name: Validate, test and export Windows x86_64
+        run: |
+          if ((& $env:GODOT --version) -ne '4.8.stable.official.6b1d9928d') {
+            throw 'Unexpected Godot version'
+          }
+          function Invoke-GodotChecked {
+            $log = & $env:GODOT --headless --path game @args 2>&1
+            $code = $LASTEXITCODE
+            $log | ForEach-Object { Write-Host $_ }
+            if ($code -ne 0 -or ($log -match '(^|\s)ERROR:')) {
+              throw "Godot failed: $args"
+            }
+          }
+          Invoke-GodotChecked --import
+          Invoke-GodotChecked --verbose --quit-after 3
+          Invoke-GodotChecked --fixed-fps 60 --script res://tests/prototype.gd
+          New-Item -ItemType Directory -Path build/windows | Out-Null
+          Invoke-GodotChecked --export-release 'Windows Desktop' "$PWD/build/windows/Test_game.exe"
+          foreach ($file in 'Test_game.exe', 'Test_game.pck') {
+            if (!(Get-Item "build/windows/$file").Length) { throw "Missing or empty $file" }
+          }
+          $game = Start-Process -FilePath "$PWD/build/windows/Test_game.exe" -WindowStyle Hidden -ArgumentList '--headless','--quit-after','3' -PassThru -Wait
+          if ($game.ExitCode -ne 0) { throw 'Exported game failed to start' }
+
+      - name: Upload playable Windows folder
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Star-Garden-Windows-x86_64-${{ github.run_number }}
+          path: build/windows/
+          if-no-files-found: error
+          retention-days: 7
