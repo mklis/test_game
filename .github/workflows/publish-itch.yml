@@ -1,0 +1,74 @@
+name: Publish to itch.io
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number (for example 0.1.0 or 0.1.0-alpha.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require main and a valid release version
+        env:
+          VERSION: ${{ inputs.version }}
+          TARGET: ${{ vars.ITCH_TARGET }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Select the main branch to publish."
+            exit 1
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+(\.[0-9]+)*(-[a-zA-Z0-9]+([.-][a-zA-Z0-9]+)*)?$ ]]; then
+            echo "::error::Enter a version such as 0.1.0 or 0.1.0-alpha.1."
+            exit 1
+          fi
+          if [[ ! "$TARGET" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_-]*/[a-zA-Z0-9_-]+$ ]]; then
+            echo "::error::Set ITCH_TARGET to account/project-slug."
+            exit 1
+          fi
+
+  build:
+    needs: validate
+    uses: ./.github/workflows/windows.yml
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency: itch-windows-alpha
+    steps:
+      - name: Download this run's validated build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Star-Garden-Windows-x86_64-${{ github.run_number }}
+          path: windows
+
+      - name: Check release files and install official Butler
+        run: |
+          test -s windows/Test_game.exe
+          test -s windows/Test_game.pck
+          curl --fail --silent --show-error --location --retry 3 \
+            https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default \
+            --output "$RUNNER_TEMP/butler.zip"
+          unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/itch"
+          chmod +x "$RUNNER_TEMP/itch/butler"
+          "$RUNNER_TEMP/itch/butler" -V
+
+      - name: Push Windows alpha
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ -z "$BUTLER_API_KEY" ]]; then
+            echo "::error::Missing BUTLER_API_KEY secret."
+            exit 1
+          fi
+          "$RUNNER_TEMP/itch/butler" push windows "${ITCH_TARGET}:windows-alpha" --userversion "$VERSION"

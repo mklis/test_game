@@ -42,6 +42,15 @@ New-Item -ItemType Directory -Force build/windows | Out-Null
 godot --headless --path game --export-release "Windows Desktop" "$PWD/build/windows/Test_game.exe"
 ```
 
+## Publish a Windows alpha to itch.io
+
+Only run [Publish to itch.io](.github/workflows/publish-itch.yml) after release approval. A successful run updates the live `windows-alpha` channel. Merging, pushing and running **Windows release build** alone never publish to itch.io.
+
+1. In **Settings → Secrets and variables → Actions**, keep the Butler API key in the repository secret `BUTLER_API_KEY`. Set the repository variable `ITCH_TARGET` to `account/project-slug` without a URL or channel. Never enter credentials in workflow inputs.
+2. Select **Actions → Publish to itch.io → Run workflow**. Choose **main**, enter a version such as `0.1.0` or `0.1.0-alpha.1`, and select **Run workflow**. Other refs fail before the build.
+3. Wait for the shared Windows build to validate, test, export and smoke-test the selected commit. The publishing job downloads that run's artifact, checks the EXE and PCK, installs [official Butler](https://itch.io/docs/butler/installing.html) and [pushes the folder](https://itch.io/docs/butler/pushing.html) with the entered version.
+4. Check the version and channel in the itch.io project dashboard after processing. If the upload reports an error, check the dashboard before retrying to avoid a duplicate upload.
+
 ## Working in this repo
 
 Run `godot --headless --path game --fixed-fps 60 --script res://tests/prototype.gd` to check movement, sprint, collisions, collection, timing, victory and restart. For a graphical run, omit `--headless` and append `-- --screenshots` to capture start.png and win.png in game/.godot/.
