@@ -14,6 +14,8 @@ var remaining: Array[Vector2] = []
 var elapsed_seconds := 0.0
 var clock := Label.new()
 @onready var player: CharacterBody2D = $Player
+@onready var minotaur := $Minotaur
+var game_over := false
 
 func _ready() -> void:
 	remaining.assign(STARS)
@@ -38,15 +40,26 @@ func _time_text() -> String:
 func _physics_process(delta: float) -> void:
 	elapsed_seconds += delta
 	clock.text = _time_text()
+	minotaur.advance(delta)
+	# Player radius 15 plus the minotaur's 20-pixel body.
+	if player.position.distance_squared_to(minotaur.position) <= 35 * 35:
+		game_over = true
+		_finish()
+		return
 	for star in remaining:
 		if player.position.distance_squared_to(star) <= 30 * 30:
 			remaining.erase(star)
 			if remaining.is_empty():
-				set_physics_process(false)
-				player.set_physics_process(false)
-				player.hide()
+				_finish()
 			queue_redraw()
 			break
+
+func _finish() -> void:
+	set_physics_process(false)
+	player.set_physics_process(false)
+	player.hide()
+	minotaur.hide()
+	queue_redraw()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo() and event.physical_keycode == KEY_R:
@@ -75,12 +88,28 @@ func _draw() -> void:
 	_text("WASD / Arrows   Move      Shift   Sprint      R   Restart", 225, 39, 16)
 	_draw_star(Vector2(839, 32))
 	_text("%d / %d" % [STARS.size() - remaining.size(), STARS.size()], 870, 41, 23)
-	if remaining.is_empty():
+	if game_over or remaining.is_empty():
 		draw_rect(Rect2(0, 64, 960, 476), Color("102b35ad"))
 		draw_rect(Rect2(285, 206, 390, 176), Color("132e34"))
-		_text("All stars collected!", 285, 263, 32, 390)
-		_text("Time   " + _time_text(), 285, 308, 24, 390)
+		if game_over:
+			_text("Game over", 285, 263, 32, 390)
+			_text("The minotaur caught you!", 285, 308, 21, 390)
+		else:
+			_celebrate()
+			_text("All stars collected!", 285, 263, 32, 390)
+			_text("Time   " + _time_text(), 285, 308, 24, 390)
 		_text("Press R to play again", 285, 351, 18, 390)
+	draw_rect(Rect2(874, 518, 86, 22), Color("132e34"))
+	_text("v" + str(ProjectSettings.get_setting("application/config/version")), 874, 534, 14, 86)
+
+func _celebrate() -> void:
+	var colors := [Color("ffda49"), Color("ff886b"), Color("83f7d8"), Color("fff7db")]
+	for i in 64:
+		var ray := Vector2.RIGHT.rotated(i * TAU / 64)
+		var point := Vector2(480, 294) + ray * Vector2(280, 146) * (1.0 + (i % 5) * 0.1)
+		draw_line(point, point + ray.rotated(i) * 10, colors[i % 4], 4, true)
+	for i in [-1, 0, 1]:
+		_draw_star(Vector2(480 + i * 54, 185 + abs(i) * 15))
 
 func _text(value: String, x: int, y: int, size: int, width := -1) -> void:
 	var align := HORIZONTAL_ALIGNMENT_CENTER if width > 0 else HORIZONTAL_ALIGNMENT_LEFT

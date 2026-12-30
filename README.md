@@ -14,6 +14,8 @@ Open main/main.tscn and select Player to edit **Speed** (pixels per second) and 
 
 From the repository root, if Godot is on PATH, use `godot --editor --path game` for the editor or `godot --path game` to run directly. In PowerShell you can replace `godot` with `& "C:\path\to\Godot.exe"`.
 
+Avoid the horned minotaur patrolling the middle passage. Touching it ends the run. Press **R** to try again. The bottom-right version comes from **Project Settings → Application → Config → Version**.
+
 ## Startup check
 
 Run from the repository root on a fresh checkout and after scene or resource changes.
@@ -53,7 +55,7 @@ Only run [Publish to itch.io](.github/workflows/publish-itch.yml) after release 
 
 ## Working in this repo
 
-Run `godot --headless --path game --fixed-fps 60 --script res://tests/prototype.gd` to check movement, sprint, collisions, collection, timing, victory and restart. For a graphical run, omit `--headless` and append `-- --screenshots` to capture start.png and win.png in game/.godot/.
+Run `godot --headless --path game --fixed-fps 60 --script res://tests/prototype.gd` to check movement, sprint, collisions, collection, timing, victory, minotaur contact and restart. For a graphical run, omit `--headless` and append `-- --screenshots` to capture start.png, win.png and loss.png in game/.godot/.
 
 - [game/](game/) is the Godot resource root (`res://`). [main.tscn](game/main/main.tscn) is the entry point.
 - [AGENTS.md](AGENTS.md) covers architecture, AI collaboration and testing.
