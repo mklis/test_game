@@ -35,6 +35,7 @@ func _run() -> void:
 	await physics_frame
 	var player: CharacterBody2D = current_scene.player
 	_check(current_scene.remaining.size() == 3, "Initial count")
+	_check(not str(ProjectSettings.get_setting("application/config/version", "")).is_empty(), "Project version")
 	await _capture("start")
 	await _walk(KEY_W, 166)
 	_check(current_scene.remaining.size() == 2, "First star")
@@ -72,6 +73,24 @@ func _run() -> void:
 	_key(KEY_D, false)
 	await _walk(KEY_LEFT, 240)
 	_check(absf(current_scene.player.position.x - 37) < 1, "Outer wall")
+	# Wait in the vertical patrol lane for the minotaur to reach us.
+	await _walk(KEY_D, 518)
+	_check(not current_scene.game_over, "Safe before contact")
+	for i in 420:
+		await physics_frame
+		if current_scene.game_over:
+			break
+	_check(current_scene.game_over and not player.is_physics_processing(), "Minotaur contact")
+	var loss_time: float = current_scene.elapsed_seconds
+	await _walk(KEY_A, 40)
+	_check(loss_time == current_scene.elapsed_seconds, "Timer stops on loss")
+	await _capture("loss")
+	_key(KEY_R, true)
+	_key(KEY_R, false)
+	for i in 4:
+		await process_frame
+	_check(not current_scene.game_over and current_scene.player.is_physics_processing()
+		and current_scene.remaining.size() == 3 and current_scene.elapsed_seconds < 0.2, "Restart after loss")
 	print("Prototype checks: ", "FAILED" if failed else "PASS")
 	quit(1 if failed else 0)
 

@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bt5wkt04gfv28" path="res://main/main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://features/player/player.tscn" id="2"]
+[ext_resource type="Script" path="res://features/minotaur/minotaur.gd" id="3"]
 
 [node name="Main" type="Node2D" unique_id=1345615242]
 script = ExtResource("1")
@@ -9,3 +10,7 @@ script = ExtResource("1")
 [node name="Player" parent="." unique_id=1299119043 instance=ExtResource("2")]
 position = Vector2(100, 296)
 speed = 245.0
+
+[node name="Minotaur" type="Node2D" parent="."]
+position = Vector2(555, 470)
+script = ExtResource("3")
