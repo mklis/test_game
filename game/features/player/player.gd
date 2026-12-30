@@ -1,12 +1,15 @@
 extends CharacterBody2D
 
 @export_range(50, 600, 5) var speed: float = 220.0
+@export_range(1.0, 3.0, 0.05) var sprint_speed_multiplier: float = 1.6
 
 func _physics_process(_delta: float) -> void:
 	var direction := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	direction.x += int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A))
 	direction.y += int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W))
 	velocity = direction.limit_length() * speed
+	if Input.is_key_pressed(KEY_SHIFT):
+		velocity *= sprint_speed_multiplier
 	move_and_slide()
 
 func _draw() -> void:

@@ -11,10 +11,16 @@ const WALLS := [
 ]
 
 var remaining: Array[Vector2] = []
+var elapsed_seconds := 0.0
+var clock := Label.new()
 @onready var player: CharacterBody2D = $Player
 
 func _ready() -> void:
 	remaining.assign(STARS)
+	clock.position = Vector2(665, 17)
+	clock.add_theme_font_size_override("font_size", 20)
+	clock.text = _time_text()
+	add_child(clock)
 	var terrain := StaticBody2D.new()
 	add_child(terrain)
 	for wall: Rect2 in WALLS:
@@ -25,11 +31,18 @@ func _ready() -> void:
 		collider.position = wall.get_center()
 		terrain.add_child(collider)
 
-func _physics_process(_delta: float) -> void:
+func _time_text() -> String:
+	var ticks := roundi(elapsed_seconds * 100)
+	return "%02d:%02d.%02d" % [floori(ticks / 6000.0), floori(ticks / 100.0) % 60, ticks % 100]
+
+func _physics_process(delta: float) -> void:
+	elapsed_seconds += delta
+	clock.text = _time_text()
 	for star in remaining:
 		if player.position.distance_squared_to(star) <= 30 * 30:
 			remaining.erase(star)
 			if remaining.is_empty():
+				set_physics_process(false)
 				player.set_physics_process(false)
 				player.hide()
 			queue_redraw()
@@ -59,14 +72,15 @@ func _draw() -> void:
 		_draw_star(star)
 	draw_rect(Rect2(0, 0, 960, 64), Color("132e34"))
 	_text("STAR GARDEN", 28, 41, 23)
-	_text("WASD / Arrows   Move       R   Restart", 332, 39, 16)
+	_text("WASD / Arrows   Move      Shift   Sprint      R   Restart", 225, 39, 16)
 	_draw_star(Vector2(839, 32))
 	_text("%d / %d" % [STARS.size() - remaining.size(), STARS.size()], 870, 41, 23)
 	if remaining.is_empty():
 		draw_rect(Rect2(0, 64, 960, 476), Color("102b35ad"))
-		draw_rect(Rect2(285, 222, 390, 144), Color("132e34"))
-		_text("All stars collected!", 285, 285, 32, 390)
-		_text("Press R to play again", 285, 328, 18, 390)
+		draw_rect(Rect2(285, 206, 390, 176), Color("132e34"))
+		_text("All stars collected!", 285, 263, 32, 390)
+		_text("Time   " + _time_text(), 285, 308, 24, 390)
+		_text("Press R to play again", 285, 351, 18, 390)
 
 func _text(value: String, x: int, y: int, size: int, width := -1) -> void:
 	var align := HORIZONTAL_ALIGNMENT_CENTER if width > 0 else HORIZONTAL_ALIGNMENT_LEFT
